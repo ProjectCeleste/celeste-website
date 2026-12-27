@@ -1,0 +1,8 @@
+@import "bulma/sass/utilities/initial-variables.sass";
+$theme-breakpoints: (
+  "tablet": $tablet,
+  "desktop": $desktop,
+  "widescreen": $widescreen
+);
+
+$navbar-height: 5rem;
