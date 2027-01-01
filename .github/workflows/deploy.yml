@@ -1,0 +1,77 @@
+name: Deploy to server
+# Uploads the "dist" artifact of the calling workflow to the web server.
+# Used by build.yml (staging) and build_prod.yml (production).
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: Folder on the server that the site is served from
+        type: string
+        required: true
+    secrets:
+      DEPLOY_SSH_KEY:
+        required: true
+      DEPLOY_KNOWN_HOSTS:
+        required: true
+      DEPLOY_HOST:
+        required: true
+      DEPLOY_USERNAME:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Secrets, so that GitHub masks them in the logs
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USERNAME: ${{ secrets.DEPLOY_USERNAME }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+      DEPLOY_PATH: ${{ inputs.path }}
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          for name in DEPLOY_HOST DEPLOY_PORT DEPLOY_USERNAME DEPLOY_PATH SSH_PRIVATE_KEY KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty. See the Deployment section in README.md."
+              exit 1
+            fi
+          done
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host web
+            HostName $DEPLOY_HOST
+            Port $DEPLOY_PORT
+            User $DEPLOY_USERNAME
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking yes
+          EOF
+
+      # New files are uploaded first and swapped in at the end, and old ones are
+      # removed last, so the site stays up and a failed upload changes nothing.
+      # The filter keeps dotfiles that only exist on the server, such as
+      # .htaccess and .well-known.
+      - name: Upload files
+        run: |
+          test -s dist/index.html
+          ssh web "test -d '$DEPLOY_PATH' && test -w '$DEPLOY_PATH'" || {
+            echo "::error::Can't connect, or $DEPLOY_PATH is missing or not writable by $DEPLOY_USERNAME."
+            exit 1
+          }
+          rsync -rlz --checksum --chmod=D755,F644 --filter='protect /.*' --delay-updates --delete-after --stats dist/ "web:$DEPLOY_PATH/"

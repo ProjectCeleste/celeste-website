@@ -29,5 +29,25 @@ npm run typecheck
 
 ## Deployment
 
-- Pushing to `develop` deploys to staging.
-- Pushing to `master` deploys to production.
+GitHub Actions checks every pull request and deploys on push:
+
+- **Staging** (https://staging.projectceleste.com): every push to `develop`.
+- **Production** (https://www.projectceleste.com): every push to `master`.
+
+GitHub runs the workflow files from the branch that is pushed, so changes to them must reach both branches.
+
+It needs these under _Settings > Secrets and variables > Actions_:
+
+| Name                                          | Kind     | Value                                                                          |
+| --------------------------------------------- | -------- | ------------------------------------------------------------------------------ |
+| `DEPLOY_SSH_KEY`                              | Secret   | Private SSH key, without a passphrase, that can log in as `DEPLOY_USERNAME`    |
+| `DEPLOY_HOST`, `DEPLOY_USERNAME`              | Secret   | Web server address and user. Secret so that they are masked in the public logs |
+| `DEPLOY_KNOWN_HOSTS`                          | Secret   | The server's host key, as printed by `ssh-keyscan -p <port> <host>`            |
+| `DEPLOY_PORT`                                 | Variable | SSH port                                                                       |
+| `DEPLOY_TARGET_PROD`, `DEPLOY_TARGET_STAGING` | Variable | Absolute path of the folder each site is served from                           |
+
+The host in `DEPLOY_KNOWN_HOSTS` must be written the same way as in `DEPLOY_HOST`. Compare the key's fingerprint with the server's own before saving it.
+
+The user must be able to write to those folders, and the server needs `rsync`.
+
+A deploy removes everything in the folder that is not part of the site, except dotfiles at the top level, such as `.htaccess` and `.well-known`.
