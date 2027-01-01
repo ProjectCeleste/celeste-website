@@ -1,15 +1,25 @@
 <template>
   <section ref="container" class="parallax-container">
+    <div class="play-button" :style="{ transform: layerTransform(LOGO_SPEED) }">
+      <NuxtLink
+        to="/install"
+        class="button is-large title is-primary has-text-gold"
+      >
+        Play now!
+      </NuxtLink>
+    </div>
     <div
       v-for="(speed, i) in speeds"
       :id="'parallax-layer-' + i"
       :key="i"
       class="parallax-layer"
-      :style="{
-        transform: `translate3d(0px, ${-(scrollTop * speed) / 100}px, 0px)`
-      }"
+      :style="{ transform: layerTransform(speed) }"
     />
-    <div class="scroll-indicator has-text-centered">
+    <a
+      href="#after-parallax"
+      class="scroll-indicator has-text-centered"
+      @click.prevent="scrollToContent"
+    >
       <p class="is-marginless has-text-grey-lighter">More</p>
       <BIcon
         icon="chevron-down"
@@ -17,16 +27,31 @@
         icon-size="mdi-48px"
         type="has-text-gold"
       />
-    </div>
+    </a>
   </section>
 </template>
 
 <script setup lang="ts">
 // Scroll speed of each layer, in percent of the page scroll
-const speeds = [2, 6, 16, 26, 36, 0]
+// The logo is part of the third layer, and the play button moves along with it
+const LOGO_SPEED = 16
+const speeds = [2, 6, LOGO_SPEED, 26, 36, 0]
 
 const container = useTemplateRef("container")
 const scrollTop = ref(0)
+
+function layerTransform(speed: number) {
+  return `translate3d(0px, ${-(scrollTop.value * speed) / 100}px, 0px)`
+}
+
+function scrollToContent() {
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+  ).matches
+  document
+    .getElementById("after-parallax")
+    ?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" })
+}
 
 function update() {
   // Stop moving the layers once the parallax is out of view
@@ -62,7 +87,9 @@ onBeforeUnmount(() => {
   min-height: 100vh;
   max-height: 100vh;
   margin-top: -$navbar-height;
+  // Unlike "hidden", "clip" lets the play button stick to the viewport
   overflow-y: hidden;
+  overflow-y: clip;
 
   .parallax-layer {
     position: fixed;
@@ -74,11 +101,23 @@ onBeforeUnmount(() => {
     background-repeat: no-repeat;
   }
 
+  // Stays in place below the logo, without taking up any space in the page
+  .play-button {
+    position: sticky;
+    top: 38vh;
+    height: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+  }
+
   .scroll-indicator {
-    position: fixed;
+    position: absolute;
     bottom: 0;
-    width: 100%;
-    z-index: -1;
+    left: 50%;
+    margin-left: -3rem;
+    width: 6rem;
+    z-index: 3;
 
     p {
       font-size: 90%;
@@ -123,6 +162,8 @@ onBeforeUnmount(() => {
 #parallax-layer-5 {
   position: relative;
   background-image: url("~/assets/img/landing/day/CelesteParallax-5.webp");
-  z-index: -2;
+  // In front of the play button, so that it disappears behind the ground
+  z-index: 2;
+  pointer-events: none;
 }
 </style>
