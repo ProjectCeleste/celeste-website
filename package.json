@@ -37,6 +37,12 @@
     "vue-tsc": "^3.4.5"
   },
   "overrides": {
-    "tar": "^8.2.4"
+    "tar": "^8.2.4",
+    "@vercel/nft": {
+      "glob": "^15.0.14"
+    },
+    "readdir-glob": {
+      "minimatch": "^11.0.8"
+    }
   }
 }
